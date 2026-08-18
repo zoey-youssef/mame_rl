@@ -4,6 +4,8 @@ from replay import PrioritizedReplay
 
 DISABLE_REPLAY = False
 
+DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
 # Returns all q[i, a[i]] if q & a are 2 dimensional,
 # or all q[i, j, a[i, j]] if all q & a are 3 dimensional
 def q_a(q, a):
@@ -32,7 +34,7 @@ class DeepQ:
 
     def take_action(self, s):
         if np.random.rand() < self.epsilon:
-            return torch.tensor([np.random.randint(0, a - 1) for a in self.action_shape], dtype=torch.int)
+            return torch.tensor([np.random.randint(0, a - 1) for a in self.action_shape], dtype=torch.int, device=DEVICE)
         else:
             return torch.argmax(self.action_network(s), dim=1)
 

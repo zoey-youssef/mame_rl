@@ -1,6 +1,8 @@
 import torch
 from torch_sampling import choice
 
+DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
 class PrioritizedReplay:
     def __init__(self, max_len=10000):
         self.states = None
@@ -41,7 +43,7 @@ class PrioritizedReplay:
 
         n = self.states.shape[0]
 
-        idx = choice(torch.arange(n, dtype=torch.int), min(k,n), False, self.errors)
+        idx = choice(torch.arange(n, dtype=torch.int, device=DEVICE), min(k,n), False, self.errors)
 
         return(self.states[idx], self.actions[idx], self.rewards[idx], self.nexts[idx], idx)
 

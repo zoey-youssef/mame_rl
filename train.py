@@ -1,5 +1,5 @@
 from qnet import BranchingQNetwork
-from deep_q import DeepQ
+from deep_q import DeepQ, DEVICE
 from fshark import Environment
 import torch
 import cProfile
@@ -7,7 +7,7 @@ import cProfile
 PROFILING = False
 
 def preprocess(frames):
-    t_frames = [torch.tensor(f, dtype=torch.float32).swapaxes(0,-1) for f in frames]
+    t_frames = [torch.tensor(f, dtype=torch.float32, device=DEVICE).swapaxes(0,-1) for f in frames]
     t_greyscale = [torch.mean(t, 0, keepdim=True) for t in t_frames]
     return torch.cat(t_greyscale)
 
@@ -24,11 +24,12 @@ def run_env(id, mame_path):
 
     while True:
         actions = agent.take_action(s)
-        frames, reward, _ = env.step(actions[0].item(), actions[1].item())
+        cpu_actions = actions.detach().cpu()
+        frames, reward, _ = env.step(cpu_actions[0].item(), cpu_actions[1].item())
         s_prime = preprocess(frames)
 
 
-        r = torch.tensor(reward, dtype=torch.float32)
+        r = torch.tensor(reward, dtype=torch.float32, device=DEVICE)
         agent.update(s, actions, r, s_prime)
 
         s = s_prime
