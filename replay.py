@@ -2,7 +2,7 @@ import torch
 from torch_sampling import choice
 
 class PrioritizedReplay:
-    def __init__(self, max_len=100):
+    def __init__(self, max_len=10000):
         self.states = None
         self.actions = None
         self.rewards = None

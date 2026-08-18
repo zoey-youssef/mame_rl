@@ -14,7 +14,10 @@ class BranchingQNetwork(nn.Module):
         self.conv2 = nn.Conv2d(32, 64, 4, 2)
         self.conv3 = nn.Conv2d(64, 64, 3, 1)
 
-        self.conv_out = 67584
+        # TODO make this computed from screen width/height
+        # passed as arguments
+        #self.conv_out = 67584
+        self.conv_out = 59904
 
         # Value MLP
         self.fc1_v = nn.Linear(self.conv_out, 512)
@@ -65,7 +68,7 @@ class BranchingQNetwork(nn.Module):
 
         # Pad to same length
         n = max(q_move.shape[1], q_act.shape[1])
-        q_move = F.pad(q_move, (0, n - q_move.shape[1]), value=-1e9)
-        q_act = F.pad(q_act, (0, n - q_act.shape[1]), value=-1e9)
+        q_move = F.pad(q_move, (0, n - q_move.shape[1]), value=-1e12)
+        q_act = F.pad(q_act, (0, n - q_act.shape[1]), value=-1e12)
 
-        return torch.cat((q_act, q_move))
+        return torch.cat((q_move, q_act))

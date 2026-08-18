@@ -2,6 +2,16 @@ import torch
 import numpy as np
 from replay import PrioritizedReplay
 
+DISABLE_REPLAY = False
+
+# Returns all q[i, a[i]] if q & a are 2 dimensional,
+# or all q[i, j, a[i, j]] if all q & a are 3 dimensional
+def q_a(q, a):
+    x = q[...,a].diagonal(dim1=0, dim2=1)
+    if len(x.shape) > 2:
+        x = x.diagonal(dim1=1, dim2=2)
+    return x
+
 class DeepQ:
     def __init__(self, network, action_shape, alpha, gamma, epsilon, c):
         self.action_network = network(action_shape[0], action_shape[1])
@@ -26,20 +36,21 @@ class DeepQ:
         else:
             return torch.argmax(self.action_network(s), dim=1)
 
+
     def calc_error(self, s, a, r, sprime):
         # Run necessary forward passes
         qprime = self.action_network(sprime)
-        a_target = torch.argmax(qprime, dim=1)
+        a_target = torch.argmax(qprime, dim=-1)
         qtarget = self.target_network(sprime)
 
         # Compute TD Target
-        target = torch.stack([qtarget[i, a_target[i]] for i in range(qprime.shape[0])])
-        target = r + self.gamma * torch.mean(target)
+        target = q_a(qtarget, a_target)
+        target = r + self.gamma * torch.mean(target, dim=0)
 
         # Get current Q(s,a) value
         current = self.action_network(s)
-        current = torch.stack([current[i, a[i]] for i in range(current.shape[0])])
-        current = torch.mean(current)
+        current = q_a(current, a)
+        current = torch.mean(current, dim=0)
 
         # Compute and return square TD error
         loss = target.detach() - current
@@ -47,24 +58,27 @@ class DeepQ:
         return error
 
     def update(self, s, a, r, sprime):
-        # Compute TD loss for new sample,
-        # then insert into replay
-        self.replay.add(s, a, r, sprime, self.calc_error(s, a, r,  sprime))
+        if DISABLE_REPLAY:
+            mse = self.calc_error(s, a, r, sprime)
+        else:
+            # Compute TD loss for new sample,
+            # then insert into replay
+            self.replay.add(s, a, r, sprime, self.calc_error(s, a, r,  sprime))
 
-        # Sample replay
-        states, actions, rewards, nexts, idx = self.replay.sample()
+            # Sample replay
+            states, actions, rewards, nexts, idx = self.replay.sample()
 
-        # Compute MSE from replay samples
-        errors = torch.stack([self.calc_error(s, a, r, sprime) for (s, a, r, sprime) in zip(states, actions, rewards, nexts)])
-        mse = torch.mean(errors)
+            # Compute MSE from replay samples
+            errors = self.calc_error(states, actions, rewards, nexts)
+            mse = torch.mean(errors)
+
+            # Update replay weights
+            self.replay.update(idx, errors)
 
         # Update network
         self.optim.zero_grad()
         mse.backward()
         self.optim.step()
-
-        # Update replay weights
-        self.replay.update(idx, errors)
 
         # Sync target
         self.sync_counter += 1

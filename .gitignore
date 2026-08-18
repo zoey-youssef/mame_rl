@@ -4,3 +4,4 @@ MAMEToolkit/
 models/
 torch_sampling/
 *.so
+.DS_Store
