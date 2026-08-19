@@ -15,7 +15,7 @@ def run_env(id, mame_path):
     env = Environment(f"env{id}", mame_path)
     env.start()
     
-    agent = DeepQ(BranchingQNetwork, [9, 3], alpha=0.05, gamma=0.9, epsilon=0.3, c=1000)
+    agent = DeepQ(BranchingQNetwork, [9, 3], alpha=0.05, gamma=0.99, epsilon=0.1, c=1000)
 
     frames, reward, _ = env.step(0, 0)
 
