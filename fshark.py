@@ -39,23 +39,18 @@ def setup_memory_addresses():
     return {
         'lives' : Address('0x030429', 'u8'),
         'credits': Address('0x0302F9', 'u8'),
-        'score': Address('0x030420', 'u32')
-        #TODO: Need to find memory storing game state
-        # - When main menu has loaded
-        # - When game has been started
-        # - When game is loading after life loss
-        # - When game is over
-        # - When game is in the high score screen
+        'score': Address('0x030420', 'u32'),
+        'state': Address('0x040B40', 'u8'),
     }
 
-def reward(score_change, life_change):
+def reward(score_change, life_lost):
     # TODO: Penalty for bombing without bomb?
-    if life_change < 0:
-        return -10
+    if life_lost:
+        return -15
     elif score_change != 0:
-        return abs(score_change)
+        return abs(score_change) / score_change
     else:
-        return 0.01
+        return 0.00
 
 def process_frame(frame):
     # TODO
@@ -75,14 +70,22 @@ class Environment(object):
 
     def episode_start(self):
         data = self.emu.step([Actions.COIN_P1.value])
+
+        # Ensure the machine has a credt
         while data['credits'] == 0:
             data = self.emu.step([Actions.COIN_P1.value])
-        # TODO: This isn't working?
+
+        # Start game / continue
         for _ in range(10):
             data = self.emu.step([Actions.P1_START.value])
             data = self.emu.step([])
         while data['score'] != 0:
             data = self.emu.step([Actions.P1_START.value])
+
+        # Wait for game to start properly
+        while data['state'] != 0:
+            data = self.emu.step([])
+
         print('Starting Episode')
         self.lives = data['lives']
         self.score = data['score']
@@ -98,17 +101,37 @@ class Environment(object):
         inputs = [action.value for action in (index_to_move(movement) + index_to_action(action))]
         r = 0
         frames = []
+        life_lost = False
+        terminated = False
         for _ in range(self.frames_per_step):
             data = self.emu.step(inputs)
-            r += reward(data['score'] - self.score, data['lives'] - self.lives)
-            self.score = data['score']
-            self.lives = data['lives']
+
+            # If life was lost, state will have changed
+            if data['state'] != 0:
+                life_lost = True
+
+            # Calculate reward
+            r += reward(data['score'] - self.score, life_lost)
+
+            # Proccess frame
             frames.append(process_frame(data['frame']))
-            # TODO skip load back to gameplay between lives
-        # TODO: this currently skips the last life
-        terminated = self.lives == 0
-        if terminated:
-            self.episode_start()
+
+            # Update score tracking
+            self.score = data['score']
+
+            # Update life count
+            # (The state changes before the actual life count is decremented)
+            self.lives = max(data['lives'], self.lives) - (1 if life_lost else 0)
+
+            terminated = (self.lives < 0) or terminated
+            if terminated:
+                # Restart game
+                self.episode_start()
+            else:
+                # Skip past potential load into next life
+                while data['state'] != 0:
+                    data = self.emu.step([])
+
 
         return frames, r, terminated
 
