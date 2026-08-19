@@ -25,12 +25,13 @@ def run_env(id, mame_path):
     while True:
         actions = agent.take_action(s)
         cpu_actions = actions.detach().cpu()
-        frames, reward, _ = env.step(cpu_actions[0].item(), cpu_actions[1].item())
+        frames, reward, terminated = env.step(cpu_actions[0].item(), cpu_actions[1].item())
         s_prime = preprocess(frames)
 
+        print(f'Reward: {reward}')
 
         r = torch.tensor(reward, dtype=torch.float32, device=DEVICE)
-        agent.update(s, actions, r, s_prime)
+        agent.update(s, actions, r, s_prime, torch.tensor(0.0 if terminated else 1.0, device=DEVICE))
 
         s = s_prime
 

@@ -39,7 +39,7 @@ class DeepQ:
             return torch.argmax(self.action_network(s), dim=1)
 
 
-    def calc_error(self, s, a, r, sprime):
+    def calc_error(self, s, a, r, sprime, terminated):
         # Run necessary forward passes
         qprime = self.action_network(sprime)
         a_target = torch.argmax(qprime, dim=-1)
@@ -47,7 +47,7 @@ class DeepQ:
 
         # Compute TD Target
         target = q_a(qtarget, a_target)
-        target = r + self.gamma * torch.mean(target, dim=0)
+        target = r + (terminated * self.gamma * torch.mean(target, dim=0))
 
         # Get current Q(s,a) value
         current = self.action_network(s)
@@ -59,19 +59,19 @@ class DeepQ:
         error = loss * loss
         return error
 
-    def update(self, s, a, r, sprime):
+    def update(self, s, a, r, sprime, terminated):
         if DISABLE_REPLAY:
-            mse = self.calc_error(s, a, r, sprime)
+            mse = self.calc_error(s, a, r, sprime, terminated)
         else:
             # Compute TD loss for new sample,
             # then insert into replay
-            self.replay.add(s, a, r, sprime, self.calc_error(s, a, r,  sprime))
+            self.replay.add(s, a, r, sprime, terminated, self.calc_error(s, a, r, sprime, terminated))
 
             # Sample replay
-            states, actions, rewards, nexts, idx = self.replay.sample()
+            states, actions, rewards, nexts, terminations, idx = self.replay.sample()
 
             # Compute MSE from replay samples
-            errors = self.calc_error(states, actions, rewards, nexts)
+            errors = self.calc_error(states, actions, rewards, nexts, terminations)
             mse = torch.mean(errors)
 
             # Update replay weights
