@@ -1,9 +1,9 @@
 [submodule "mame"]
 	path = mame
-	url = git@github.com:zach-youssef/mame.git
+	url = git@github.com:zoey-youssef/mame.git
 [submodule "MAMEToolkit"]
 	path = MAMEToolkit
-	url = git@github.com:zach-youssef/MAMEToolkit.git
+	url = git@github.com:zoey-youssef/MAMEToolkit.git
 [submodule "torch_sampling"]
 	path = torch_sampling
 	url = git@github.com:LeviViana/torch_sampling.git
